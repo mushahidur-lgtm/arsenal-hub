@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseEvent, parseRoster, parseSchedules, parseStandings, parseSummary, parseTeam } from "../../src/lib/parsers.js";
 import { parsePlayerStats, seasonLine } from "../../src/lib/playerstats.js";
-import { parseEspnNews, parseRss2Json, parseRssXml } from "../../src/lib/feeds.js";
+import { isWebUrl, parseEspnNews, parseRss2Json, parseRssXml } from "../../src/lib/feeds.js";
 import { FetchError } from "../../src/lib/errors.js";
 import { getDiagnostics, resetDiagnostics } from "../../src/lib/diagnostics.js";
 import { arr, date, expectArray, expectObject, num, str } from "../../src/lib/validate.js";
@@ -205,5 +205,32 @@ describe("RSS parsing failures", () => {
     const out = parseEspnNews({ articles: [{ headline: "H", links: { web: { href: "https://e.test/1" } } }, { headline: "no link" }, { links: { web: { href: "https://e.test/2" } } }, null] });
     expect(out).toHaveLength(1);
     expect(getDiagnostics().dropped["espn-news"]).toBe(3);
+  });
+});
+
+describe("feed links: only http(s) reach the page", () => {
+  beforeEach(() => resetDiagnostics());
+  it("isWebUrl accepts web URLs and rejects everything else", () => {
+    for (const ok of ["https://e.test/a", "http://e.test/a", " https://e.test/a "]) expect(isWebUrl(ok), ok).toBe(true);
+    for (const bad of ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,x", "vbscript:x", "//e.test/a", "/relative", "", null, undefined, 5]) expect(isWebUrl(bad), String(bad)).toBe(false);
+  });
+  it("rss2json items with an unsafe link are dropped and counted", () => {
+    const items = [
+      { title: "bad", link: "javascript:alert(1)" },
+      { title: "bad2", link: "data:text/html,x" },
+      { title: "good", link: "https://e.test/ok", pubDate: "2025-03-01 10:00:00" },
+    ];
+    const out = parseRss2Json({ items }, "bbc");
+    expect(out.map((a) => a.link)).toEqual(["https://e.test/ok"]);
+    expect(getDiagnostics().dropped.rss).toBe(2);
+  });
+  it("a reddit post whose [link] is unsafe falls back to the post URL", () => {
+    const html = '<a href="javascript:alert(1)">[link]</a>';
+    const [a] = parseRss2Json({ items: [{ title: "t", link: "https://www.reddit.com/r/Gunners/x", content: html }] }, "reddit");
+    expect(a.link).toBe("https://www.reddit.com/r/Gunners/x");
+  });
+  it("ESPN articles with an unsafe link are dropped", () => {
+    const out = parseEspnNews({ articles: [{ headline: "H", links: { web: { href: "javascript:alert(1)" } } }, { headline: "OK", links: { web: { href: "https://e.test/1" } } }] });
+    expect(out.map((a) => a.link)).toEqual(["https://e.test/1"]);
   });
 });

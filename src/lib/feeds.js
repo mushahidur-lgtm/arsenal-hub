@@ -60,7 +60,7 @@ function redditTarget(html = "") {
   const m = String(html).match(/<a href="([^"]+)">\[link\]<\/a>/);
   if (!m) return null;
   const url = decode(m[1]);
-  return /reddit\.com|redd\.it/.test(url) ? null : url;
+  return /reddit\.com|redd\.it/.test(url) || !isWebUrl(url) ? null : url;
 }
 
 function normalize({ guid, title, link, pubDate, updated, description, content, thumbnail, enclosure, author }, outletId, scope) {
@@ -97,8 +97,19 @@ function normalize({ guid, title, link, pubDate, updated, description, content, 
   };
 }
 
-/** A feed item is usable only with a headline and a link to the original story. */
-const usable = (i) => isObj(i) && !!str(i.title) && !!str(i.link);
+/** True only for http(s) URLs. Feed content is untrusted: a javascript: or data: link must never reach an href. */
+export function isWebUrl(url) {
+  if (typeof url !== "string") return false;
+  try {
+    const { protocol } = new URL(url.trim());
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/** A feed item is usable only with a headline and a web link to the original story. */
+const usable = (i) => isObj(i) && !!str(i.title) && !!str(i.link) && isWebUrl(i.link);
 
 /** rss2json response → items. Wrong structure throws; items without a title or link are skipped. */
 export function parseRss2Json(json, outletId, scope = "arsenal") {
@@ -158,7 +169,7 @@ export function parseEspnNews(json, scope = "arsenal") {
   if (!isObj(json) || !Array.isArray(json.articles)) throw new FetchError("Unexpected response format (ESPN news)", "data");
   return json.articles
     .filter((a) => {
-      const ok = isObj(a) && !!str(a.headline) && !!str(a.links?.web?.href);
+      const ok = isObj(a) && !!str(a.headline) && !!str(a.links?.web?.href) && isWebUrl(a.links.web.href);
       if (!ok) noteDropped("espn-news");
       return ok;
     })
