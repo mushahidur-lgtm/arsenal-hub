@@ -9,7 +9,7 @@ A daily Arsenal platform built with React 18, Tailwind CSS v4 and lucide-react o
 - **Match Centre:** fixtures, results, tables, report, interactive pitch with ESPN's published formation, and local fan predictions.
 - **History:** curated timeline, the Invincibles season, records and eras.
 
-Live site: **[https://mushahidur-lgtm.github.io/arsenal-hub/](https://mushahidur-lgtm.github.io/arsenal-hub/)**
+Live site: https://mushahidur-lgtm.github.io/arsenal-hub/
 
 ## Documentation
 
